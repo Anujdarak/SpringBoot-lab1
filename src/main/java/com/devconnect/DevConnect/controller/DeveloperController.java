@@ -1,8 +1,6 @@
 package com.devconnect.DevConnect.controller;
 
-import com.devconnect.DevConnect.dto.developer.CreateDeveloperRequestDTO;
-import com.devconnect.DevConnect.dto.developer.DeveloperResponseDTO;
-import com.devconnect.DevConnect.model.Developer;
+import com.devconnect.DevConnect.dto.developer.*;
 import com.devconnect.DevConnect.service.DeveloperService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -10,64 +8,53 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
-import java.util.Optional;
 
-@RequestMapping("/api/v1/developers")
+/**
+ * Status codes: 200 OK, 201 Created, 400 invalid body, 404 unknown developer/skill ID,
+ * 409 duplicate email/phone. Lists and searches return 200 with [] when nothing matches.
+ */
 @RestController
+@RequestMapping("/api/v1/developers")
 public class DeveloperController {
 
-    DeveloperService developerService;
+    private final DeveloperService developerService;
 
     public DeveloperController(DeveloperService developerService) {
         this.developerService = developerService;
     }
 
+    @PostMapping
+    public ResponseEntity<DeveloperResponseDTO> createDeveloper(
+            @Valid @RequestBody CreateDeveloperRequestDTO request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(developerService.createDeveloper(request));
+    }
+
     @GetMapping
-    public ResponseEntity<List<Developer>> getDevelopers() {
-        List<Developer> allDevelopers = developerService.getAllDevelopers();
-
-        if(allDevelopers == null || allDevelopers.isEmpty()) {
-            return ResponseEntity.notFound().build();
-        }
-
-        return ResponseEntity.ok(allDevelopers);
+    public ResponseEntity<List<DeveloperSummaryDTO>> getDevelopers() {
+        return ResponseEntity.ok(developerService.getAllDevelopers());
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<Developer> getDeveloperById(@PathVariable Long id) {
-        Optional<Developer> developer = developerService.getDeveloperById(id);
+    public ResponseEntity<DeveloperResponseDTO> getDeveloperById(@PathVariable Long id) {
+        return ResponseEntity.ok(developerService.getDeveloperById(id));
+    }
 
-        if(developer.isEmpty()) {
-            return ResponseEntity.notFound().build();
-        }
+    @PutMapping("/{id}")
+    public ResponseEntity<DeveloperResponseDTO> replaceDeveloper(
+            @PathVariable Long id,
+            @Valid @RequestBody ReplaceDeveloperRequestDTO request) {
+        return ResponseEntity.ok(developerService.replaceDeveloper(id, request));
+    }
 
-        return ResponseEntity.ok(developer.get());
+    @PatchMapping("/{id}")
+    public ResponseEntity<DeveloperResponseDTO> updateDeveloper(
+            @PathVariable Long id,
+            @Valid @RequestBody PatchDeveloperRequestDTO request) {
+        return ResponseEntity.ok(developerService.updateDeveloper(id, request));
     }
 
     @GetMapping("/search")
-    public ResponseEntity<List<Developer>> getDeveloperBySkill(
-            @RequestParam String skill,
-            @RequestParam(required = false) String name,
-            @RequestParam(defaultValue = "10") int count) {
-
-        List<Developer> developers = developerService.getDevelopersBySkill(skill);
-        if(developers == null || developers.isEmpty()) {
-            return ResponseEntity.notFound().build();
-        }
-
-        return ResponseEntity.ok(developers);
-    }
-
-    @PostMapping
-    public ResponseEntity<DeveloperResponseDTO> createDeveloper(
-            @Valid @RequestBody CreateDeveloperRequestDTO createDeveloperRequestDTO) {
-
-        DeveloperResponseDTO response = developerService.createDeveloper(createDeveloperRequestDTO);
-
-        if(response == null) {
-            return ResponseEntity.status(HttpStatus.CONFLICT).build();
-        }
-
-        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    public ResponseEntity<List<DeveloperSummaryDTO>> getDevelopersBySkill(@RequestParam String skill) {
+        return ResponseEntity.ok(developerService.getDevelopersBySkill(skill));
     }
 }

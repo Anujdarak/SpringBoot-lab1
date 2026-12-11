@@ -13,53 +13,32 @@ import java.util.Optional;
 public interface DeveloperRepository extends JpaRepository<Developer, Long> {
 
     // ─── Methods Inherited from JpaRepository ────────────────────
-    // These are automatically available — no implementation needed:
-    //
-    // Developer save(Developer developer)        → INSERT or UPDATE
-    // Optional<Developer> getReferenceById(Long id)      → SELECT WHERE id = ?
-    // List<Developer> findAll()                  → SELECT * FROM developers
-    // Page<Developer> findAll(Pageable pageable) → paginated SELECT
-    // void deleteById(Long id)                   → DELETE WHERE id = ?
-    // boolean existsById(Long id)                → SELECT COUNT WHERE id = ?
-    // long count()                               → SELECT COUNT(*)
-    // void deleteAll()                           → DELETE all rows
+    // save, findById, findAll, existsById, deleteById, count ... are used as-is.
 
 
     // ─── Derived Query Methods ────────────────────────────────────
-    // Spring reads the method NAME and generates SQL automatically.
-    // This is called "Query Method Derivation".
 
-    /**
-     * Derived query: SELECT * FROM developers WHERE email = ?
-     * Spring parses: findBy → WHERE, Email → email column
-     */
+    /** SELECT ... FROM developers WHERE developer_email = ? */
     Optional<Developer> findByEmail(String email);
 
-    /**
-    * SELECT COUNT(*) FROM developers WHERE email = ? OR phone_number = ?
-     */
-    public boolean existsByEmailOrPhoneNumber(String email, String phoneNumber);
+    /** Duplicate check on create: email OR phone already taken by anyone. */
+    boolean existsByEmailOrPhoneNumber(String email, String phoneNumber);
+
+    /** Duplicate check on update: email taken by a developer other than the one being updated. */
+    boolean existsByEmailAndDeveloperIdNot(String email, Long developerId);
+
+    /** Duplicate check on update: phone taken by a developer other than the one being updated. */
+    boolean existsByPhoneNumberAndDeveloperIdNot(String phoneNumber, Long developerId);
 
 
-    /**
-     * Custom JPQL query for skill-based search.
-     * JPQL (Java Persistence Query Language) uses entity class names and field names,
-     * not table/column names.
-     *
-     * This query:
-     *   - Selects distinct Developer objects
-     *   - Joins on the skills collection
-     *   - Filters where skill name matches (case insensitive)
-     */
-    @Query("SELECT DISTINCT d FROM Developer d JOIN d.skills s WHERE LOWER(s) = LOWER(:skillName)")
-    public List<Developer> getDeveloperBySkill(@Param("skillName") String skill);
+    // ─── Custom JPQL ──────────────────────────────────────────────
 
     /**
-     * Native SQL query (using actual table/column names, not entity names).
-     * Use when JPQL can't express what you need.
+     * Skill-based search. JPQL uses entity/property names (Developer, skills, name),
+     * not table/column names. DISTINCT avoids returning the same developer once per
+     * joined skill row.
      */
-    @Query(value = "SELECT COUNT(*) FROM developers WHERE email = :email AND " +
-            "phone_number = :phoneNumber", nativeQuery = true)
-    Optional<Developer> findByEmailAndPhoneNumber(String email, String phoneNumber);
-
+    @Query("SELECT DISTINCT d FROM Developer d JOIN d.skills s " +
+            "WHERE LOWER(s.name) = LOWER(:skillName)")
+    List<Developer> findBySkillName(@Param("skillName") String skillName);
 }
